@@ -65,12 +65,30 @@ public final class Injector {
 
     public static final String PREFS = "settings";
     public static final String KEY_USE_PAD = "use_pad_device";
+    public static final String KEY_TOAST = "show_toast";
 
-    /** 설정에 따라 오딘 패드 ID 또는 가상 장치(-1)를 돌려준다. 기본은 가상 장치. */
+    /** 마지막으로 실제 게임패드 버튼(A/B 등)을 보낸 장치 ID. 접근성 서비스가 갱신한다. */
+    public static volatile int lastPadDeviceId = -1;
+
+    /** 실제(가상 아님) 게임패드에서 온 일반 패드 버튼이면 그 장치를 기억한다. */
+    public static void notePadEvent(KeyEvent e) {
+        if (!KeyEvent.isGamepadButton(e.getKeyCode())) return;
+        if (e.getKeyCode() == GUIDE_KEYCODE) return;
+        if (isGamepad(e.getDeviceId())) lastPadDeviceId = e.getDeviceId();
+    }
+
+    /** 설정에 따라 실제 패드 ID 또는 가상 장치(-1)를 돌려준다. 기본은 실제 패드. */
     public static int targetDevice(android.content.Context c, int preferred) {
         boolean usePad = c.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE)
-                .getBoolean(KEY_USE_PAD, false);
-        return usePad ? findGamepadId(preferred) : android.view.KeyCharacterMap.VIRTUAL_KEYBOARD;
+                .getBoolean(KEY_USE_PAD, true);
+        if (!usePad) return android.view.KeyCharacterMap.VIRTUAL_KEYBOARD;
+        if (isGamepad(lastPadDeviceId)) return lastPadDeviceId;
+        return findGamepadId(preferred);
+    }
+
+    public static String describeDevice(int id) {
+        InputDevice d = InputDevice.getDevice(id);
+        return d == null ? "장치 " + id + " (없음/가상)" : "장치 " + id + " \"" + d.getName() + "\"";
     }
 
     /** 내장 게임패드 장치 ID. preferred가 게임패드면 그것을 우선 사용. */

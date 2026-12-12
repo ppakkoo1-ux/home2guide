@@ -55,12 +55,19 @@ public class MainActivity extends Activity {
         root.addView(bootBtn);
 
         android.widget.CheckBox padBox = new android.widget.CheckBox(this);
-        padBox.setText("110을 오딘 내장 패드 명의로 보내기 (끄면 가상 장치)");
+        padBox.setText("110을 실제 패드 명의로 보내기 (끄면 가상 장치)");
         android.content.SharedPreferences prefs = getSharedPreferences(Injector.PREFS, MODE_PRIVATE);
-        padBox.setChecked(prefs.getBoolean(Injector.KEY_USE_PAD, false));
+        padBox.setChecked(prefs.getBoolean(Injector.KEY_USE_PAD, true));
         padBox.setOnCheckedChangeListener((b, checked) ->
                 prefs.edit().putBoolean(Injector.KEY_USE_PAD, checked).apply());
         root.addView(padBox);
+
+        android.widget.CheckBox toastBox = new android.widget.CheckBox(this);
+        toastBox.setText("홈 누를 때 확인 메시지 표시 (다른 앱에서도)");
+        toastBox.setChecked(prefs.getBoolean(Injector.KEY_TOAST, true));
+        toastBox.setOnCheckedChangeListener((b, checked) ->
+                prefs.edit().putBoolean(Injector.KEY_TOAST, checked).apply());
+        root.addView(toastBox);
 
         Button testBtn = new Button(this);
         testBtn.setText("3. 가이드 버튼 테스트 전송 (2초 후)");
@@ -382,7 +389,7 @@ public class MainActivity extends Activity {
             ok &= Injector.sendGuide(KeyEvent.ACTION_UP, t, id);
             final boolean result = ok;
             runOnUiThread(() -> Toast.makeText(this,
-                    result ? "전송 성공 (장치 ID " + id + ")" : "전송 실패",
+                    result ? "전송 성공 · " + Injector.describeDevice(id) : "전송 실패",
                     Toast.LENGTH_SHORT).show());
         }).start();
     }

@@ -20,7 +20,10 @@ public class HomeToGuideService extends AccessibilityService {
 
     @Override
     protected boolean onKeyEvent(KeyEvent event) {
-        if (event.getKeyCode() != KeyEvent.KEYCODE_HOME) return false;
+        if (event.getKeyCode() != KeyEvent.KEYCODE_HOME) {
+            Injector.notePadEvent(event); // 실제 패드 장치 기억 (키는 그대로 통과)
+            return false;
+        }
 
         int action = event.getAction();
         if (action == KeyEvent.ACTION_DOWN) {
@@ -31,7 +34,12 @@ public class HomeToGuideService extends AccessibilityService {
             deviceId = Injector.targetDevice(this, event.getDeviceId());
             final long dt = downTime;
             final int id = deviceId;
-            worker.execute(() -> Injector.sendGuide(KeyEvent.ACTION_DOWN, dt, id));
+            final String homeFrom = Injector.describeDevice(event.getDeviceId());
+            worker.execute(() -> {
+                boolean ok = Injector.sendGuide(KeyEvent.ACTION_DOWN, dt, id);
+                showToast((ok ? "110 전송 성공 → " : "110 전송 실패 → ") + Injector.describeDevice(id)
+                        + "\n(홈 입력: " + homeFrom + ")");
+            });
             return true;
         }
         if (action == KeyEvent.ACTION_UP) {
@@ -43,6 +51,14 @@ public class HomeToGuideService extends AccessibilityService {
             return true;
         }
         return holding;
+    }
+
+    private final android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
+
+    private void showToast(String msg) {
+        boolean on = getSharedPreferences(Injector.PREFS, MODE_PRIVATE).getBoolean(Injector.KEY_TOAST, true);
+        if (!on) return;
+        main.post(() -> android.widget.Toast.makeText(this, msg, android.widget.Toast.LENGTH_SHORT).show());
     }
 
     @Override
