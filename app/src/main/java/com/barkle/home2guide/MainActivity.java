@@ -64,6 +64,21 @@ public class MainActivity extends Activity {
         diagBtn.setOnClickListener(v -> runDiagnostics());
         root.addView(diagBtn);
 
+        Button exp1 = new Button(this);
+        exp1.setText("실험1: 오딘 허용 목록에 Home2Guide 추가");
+        exp1.setOnClickListener(v -> experiment(1));
+        root.addView(exp1);
+
+        Button exp2 = new Button(this);
+        exp2.setText("실험2: 홈 오작동 방지 끄기 (prevent_press_home_accidentally=0)");
+        exp2.setOnClickListener(v -> experiment(2));
+        root.addView(exp2);
+
+        Button restore = new Button(this);
+        restore.setText("실험 설정 원래대로 되돌리기");
+        restore.setOnClickListener(v -> experiment(0));
+        root.addView(restore);
+
         Button updBtn = new Button(this);
         updBtn.setText("업데이트 확인 (현재 빌드 " + Updater.currentVersion(this) + ")");
         updBtn.setOnClickListener(v -> Updater.check(this, false));
@@ -202,6 +217,68 @@ public class MainActivity extends Activity {
             }
             final String text = out;
             runOnUiThread(() -> showText("진단 결과", text));
+        }).start();
+    }
+
+    private static final String[] EXP_KEYS =
+            {"app_whiteList", "display_app_whiteList", "prevent_press_home_accidentally"};
+
+    private static String sysGet(String key) throws Exception {
+        String v = Injector.runShell("settings get system " + key).trim();
+        return "null".equals(v) ? "" : v;
+    }
+
+    private static void sysPut(String key, String value) throws Exception {
+        if (value.isEmpty()) {
+            Injector.runShell("settings delete system " + key);
+        } else {
+            Injector.runShell("settings put system " + key + " '" + value.replace("'", "") + "'");
+        }
+    }
+
+    private static String addPkg(String list, String pkg) {
+        if (list.isEmpty()) return pkg;
+        for (String s : list.split(",")) if (s.trim().equals(pkg)) return list;
+        return list + "," + pkg;
+    }
+
+    /** mode 1: 허용 목록 추가, 2: 오작동 방지 끄기, 0: 저장해 둔 원래 값으로 복원. */
+    private void experiment(int mode) {
+        if (!Injector.shizukuReady()) {
+            Toast.makeText(this, "먼저 Shizuku를 시작하고 1번 권한을 허용하세요", Toast.LENGTH_LONG).show();
+            return;
+        }
+        android.content.SharedPreferences sp = getSharedPreferences("backup", MODE_PRIVATE);
+        new Thread(() -> {
+            StringBuilder log = new StringBuilder();
+            try {
+                if (!sp.getBoolean("saved", false)) {
+                    android.content.SharedPreferences.Editor e = sp.edit();
+                    for (String k : EXP_KEYS) e.putString(k, sysGet(k));
+                    e.putBoolean("saved", true).apply();
+                    log.append("원래 값 저장함\n");
+                }
+                String pkg = getPackageName();
+                if (mode == 1) {
+                    sysPut("app_whiteList", addPkg(sysGet("app_whiteList"), pkg));
+                    sysPut("display_app_whiteList", addPkg(sysGet("display_app_whiteList"), pkg));
+                } else if (mode == 2) {
+                    sysPut("prevent_press_home_accidentally", "0");
+                } else {
+                    if (!sp.getBoolean("saved", false)) throw new Exception("저장된 원래 값 없음");
+                    for (String k : EXP_KEYS) sysPut(k, sp.getString(k, ""));
+                    sp.edit().clear().apply();
+                    log.append("원래 값으로 복원함\n");
+                }
+                log.append("\n현재 값:\n");
+                for (String k : EXP_KEYS) log.append(k).append(" = ").append(sysGet(k)).append('\n');
+                log.append("\n홈 버튼을 눌러 동작을 확인하세요.");
+            } catch (Throwable t) {
+                Throwable c = t.getCause() != null ? t.getCause() : t;
+                log.append("실패: ").append(c);
+            }
+            final String text = log.toString();
+            runOnUiThread(() -> showText(mode == 0 ? "복원" : "실험" + mode, text));
         }).start();
     }
 
