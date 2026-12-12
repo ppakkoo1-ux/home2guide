@@ -101,6 +101,11 @@ public class MainActivity extends Activity {
         restore.setOnClickListener(v -> experiment(0));
         root.addView(restore);
 
+        Button logStartBtn = new Button(this);
+        logStartBtn.setText("로그 시작 (시험 직전에 누르기)");
+        logStartBtn.setOnClickListener(v -> clearLog());
+        root.addView(logStartBtn);
+
         Button logBtn = new Button(this);
         logBtn.setText("로그 수집 (DroidDeck에서 홈 눌러본 직후에)");
         logBtn.setOnClickListener(v -> collectLog());
@@ -333,10 +338,30 @@ public class MainActivity extends Activity {
             + "echo '== 결과 (크기 KB)'; du -k $D/*\n";
 
     private static final String LOG_SCRIPT =
-            "echo '== devices'; dumpsys input | grep -E '^  [0-9]+: |Sources:|Generation' | head -80\n"
-            + "echo '== log'; logcat -d -t 1500 2>/dev/null | grep -iE "
-            + "'droiddeck|PadBridge|SessionActivity|PhysicalShortcut|HomeGuide|InputDispatcher|BUTTON_MODE|Home2Guide|keycode=110|KEYCODE_BUTTON_MODE' "
-            + "| tail -250\n";
+            "echo '== focus'; dumpsys input | grep -iE 'FocusedWindow|FocusedApplication|focusedWindow' | head -10\n"
+            + "echo '== devices'; dumpsys input | grep -E '^    [0-9]+: |Identifier:|Sources:' | head -60\n"
+            + "echo '== log'; logcat -d 2>/dev/null | grep -v 'avc:' | grep -v 'libddexec' "
+            + "| grep -iE 'Session|PadBridge|PhysicalShortcut|HomeGuide|drawer|InputDispatcher|Input|key|guide|Steam|Home2Guide|droiddeck' "
+            + "| tail -300\n";
+
+    /** 시험 직전에 눌러서 이전 로그를 지운다. */
+    private void clearLog() {
+        if (!Injector.shizukuReady()) {
+            Toast.makeText(this, "먼저 Shizuku를 시작하고 1번 권한을 허용하세요", Toast.LENGTH_LONG).show();
+            return;
+        }
+        new Thread(() -> {
+            String msg;
+            try {
+                Injector.runShell("logcat -c");
+                msg = "로그를 비웠습니다. 이제 DroidDeck에서 시험한 뒤 '로그 수집'을 누르세요.";
+            } catch (Throwable t) {
+                msg = "실패: " + t;
+            }
+            final String m = msg;
+            runOnUiThread(() -> Toast.makeText(this, m, Toast.LENGTH_LONG).show());
+        }).start();
+    }
 
     /** DroidDeck이 110을 어떻게 처리했는지 보기 위해 입력 장치 목록과 최근 로그를 모은다(읽기만 함). */
     private void collectLog() {
