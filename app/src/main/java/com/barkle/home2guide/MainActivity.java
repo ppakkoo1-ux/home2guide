@@ -59,6 +59,11 @@ public class MainActivity extends Activity {
         testBtn.setOnClickListener(v -> testSend());
         root.addView(testBtn);
 
+        Button diagBtn = new Button(this);
+        diagBtn.setText("진단: 홈 키 관련 시스템 설정 찾기");
+        diagBtn.setOnClickListener(v -> runDiagnostics());
+        root.addView(diagBtn);
+
         Button updBtn = new Button(this);
         updBtn.setText("업데이트 확인 (현재 빌드 " + Updater.currentVersion(this) + ")");
         updBtn.setOnClickListener(v -> Updater.check(this, false));
@@ -166,6 +171,58 @@ public class MainActivity extends Activity {
                 refresh();
             });
         }).start();
+    }
+
+    private static final String DIAG_SCRIPT =
+            "P='home|key|button|odin|ayn|gamepad|nav|double|press|guide'\n"
+            + "echo '== settings system'; settings list system | grep -iE \"$P\"\n"
+            + "echo '== settings secure'; settings list secure | grep -iE \"$P\"\n"
+            + "echo '== settings global'; settings list global | grep -iE \"$P\"\n"
+            + "echo '== getprop'; getprop | grep -iE \"$P\"\n"
+            + "echo '== packages'; pm list packages | grep -iE 'ayn|odin|handheld|gamepad|game|launcher|button'\n"
+            + "echo '== accessibility'; settings get secure enabled_accessibility_services\n"
+            + "echo '== build'; getprop ro.build.display.id; getprop ro.product.model\n";
+
+    /** Shizuku로 시스템 설정을 훑어 홈 키 관련 항목을 보여준다(읽기만 함). */
+    private void runDiagnostics() {
+        if (!Injector.shizukuReady()) {
+            Toast.makeText(this, "먼저 Shizuku를 시작하고 1번 권한을 허용하세요", Toast.LENGTH_LONG).show();
+            return;
+        }
+        Toast.makeText(this, "검사 중...", Toast.LENGTH_SHORT).show();
+        new Thread(() -> {
+            String out;
+            try {
+                out = Injector.runShell(DIAG_SCRIPT);
+            } catch (Throwable t) {
+                Throwable c = t.getCause() != null ? t.getCause() : t;
+                out = "실패: " + c;
+            }
+            final String text = out;
+            runOnUiThread(() -> showText("진단 결과", text));
+        }).start();
+    }
+
+    private void showText(String title, String text) {
+        int pad = (int) (16 * getResources().getDisplayMetrics().density);
+        TextView tv = new TextView(this);
+        tv.setText(text);
+        tv.setTextIsSelectable(true);
+        tv.setTextSize(12);
+        tv.setPadding(pad, pad, pad, pad);
+        android.widget.ScrollView sv = new android.widget.ScrollView(this);
+        sv.addView(tv);
+        new android.app.AlertDialog.Builder(this)
+                .setTitle(title)
+                .setView(sv)
+                .setPositiveButton("복사", (d, w) -> {
+                    android.content.ClipboardManager cm =
+                            (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                    cm.setPrimaryClip(android.content.ClipData.newPlainText(title, text));
+                    Toast.makeText(this, "복사됨", Toast.LENGTH_SHORT).show();
+                })
+                .setNegativeButton("닫기", null)
+                .show();
     }
 
     private boolean a11yEnabled() {

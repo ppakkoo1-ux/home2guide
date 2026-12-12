@@ -78,6 +78,18 @@ public final class Injector {
         return (d.getSources() & InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD;
     }
 
+    /** Shizuku 셸(uid shell)로 명령을 실행하고 stdout+stderr를 돌려준다. */
+    public static String runShell(String cmd) throws Exception {
+        Method m = Shizuku.class.getDeclaredMethod(
+                "newProcess", String[].class, String[].class, String.class);
+        m.setAccessible(true);
+        Process p = (Process) m.invoke(null, new String[]{"sh", "-c", cmd}, null, null);
+        String out = new String(p.getInputStream().readAllBytes());
+        String err = new String(p.getErrorStream().readAllBytes());
+        p.waitFor();
+        return err.isEmpty() ? out : out + "\n[stderr]\n" + err;
+    }
+
     /** 가이드 버튼 down 또는 up 하나를 보낸다. */
     public static boolean sendGuide(int action, long downTime, int deviceId) {
         if (!ensure()) return false;
