@@ -76,7 +76,9 @@ public class MainActivity extends Activity {
         lastKey.setText("이 화면에서 받은 키: -");
         root.addView(lastKey);
 
-        setContentView(root);
+        android.widget.ScrollView scroll = new android.widget.ScrollView(this);
+        scroll.addView(root);
+        setContentView(scroll);
         Shizuku.addRequestPermissionResultListener(permListener);
         if (savedInstanceState == null) Updater.check(this, true);
     }
