@@ -49,10 +49,20 @@ public class MainActivity extends Activity {
                 startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
         root.addView(a11yBtn);
 
+        Button bootBtn = new Button(this);
+        bootBtn.setText("Shizuku 부팅 자동시작 권한 주기 (PC 대신)");
+        bootBtn.setOnClickListener(v -> grantShizukuBootPermission());
+        root.addView(bootBtn);
+
         Button testBtn = new Button(this);
         testBtn.setText("3. 가이드 버튼 테스트 전송 (2초 후)");
         testBtn.setOnClickListener(v -> testSend());
         root.addView(testBtn);
+
+        Button updBtn = new Button(this);
+        updBtn.setText("업데이트 확인 (현재 빌드 " + Updater.currentVersion(this) + ")");
+        updBtn.setOnClickListener(v -> Updater.check(this, false));
+        root.addView(updBtn);
 
         lastKey = new TextView(this);
         lastKey.setTextSize(15);
@@ -63,6 +73,7 @@ public class MainActivity extends Activity {
 
         setContentView(root);
         Shizuku.addRequestPermissionResultListener(permListener);
+        if (savedInstanceState == null) Updater.check(this, true);
     }
 
     @Override
@@ -90,6 +101,7 @@ public class MainActivity extends Activity {
         String s = "Shizuku 실행: " + (running ? "O" : "X")
                 + "\nShizuku 권한: " + (granted ? "O" : "X")
                 + "\n접근성 서비스: " + (a11yEnabled() ? "O" : "X")
+                + "\nShizuku 부팅 자동시작 권한: " + (shizukuHasBootPermission() ? "O" : "X")
                 + "\n\n세 항목이 모두 O면 홈 버튼 = 가이드 버튼(110)."
                 + "\nShizuku가 꺼져 있으면 홈 버튼은 원래대로 동작합니다.";
         status.setText(s);
@@ -111,6 +123,49 @@ public class MainActivity extends Activity {
             Toast.makeText(this, "Shizuku 오류: " + t.getMessage(), Toast.LENGTH_LONG).show();
         }
         refresh();
+    }
+
+    private static final String SHIZUKU_PKG = "moe.shizuku.privileged.api";
+    private static final String WSS = "android.permission.WRITE_SECURE_SETTINGS";
+
+    private boolean shizukuHasBootPermission() {
+        try {
+            return getPackageManager().checkPermission(WSS, SHIZUKU_PKG)
+                    == PackageManager.PERMISSION_GRANTED;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /** Shizuku의 셸 권한으로 `pm grant`를 실행해 Shizuku 자신에게 WRITE_SECURE_SETTINGS를 준다. */
+    private void grantShizukuBootPermission() {
+        if (!Injector.shizukuReady()) {
+            Toast.makeText(this, "먼저 Shizuku를 시작하고 1번 권한을 허용하세요", Toast.LENGTH_LONG).show();
+            return;
+        }
+        new Thread(() -> {
+            String msg;
+            try {
+                java.lang.reflect.Method m = Shizuku.class.getDeclaredMethod(
+                        "newProcess", String[].class, String[].class, String.class);
+                m.setAccessible(true);
+                Process p = (Process) m.invoke(null,
+                        new String[]{"pm", "grant", SHIZUKU_PKG, WSS}, null, null);
+                String err = new String(p.getErrorStream().readAllBytes()).trim();
+                int code = p.waitFor();
+                msg = (code == 0 && shizukuHasBootPermission())
+                        ? "완료. 이제 Shizuku 설정에서 '부팅 시 시작'을 켜세요."
+                        : "실패 (코드 " + code + ") " + err;
+            } catch (Throwable t) {
+                Throwable c = t.getCause() != null ? t.getCause() : t;
+                msg = "실패: " + c;
+            }
+            final String m2 = msg;
+            runOnUiThread(() -> {
+                Toast.makeText(this, m2, Toast.LENGTH_LONG).show();
+                refresh();
+            });
+        }).start();
     }
 
     private boolean a11yEnabled() {

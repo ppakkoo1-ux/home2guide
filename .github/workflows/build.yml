@@ -24,7 +24,7 @@ jobs:
           gradle-version: '8.9'
 
       - name: Build
-        run: gradle :app:assembleRelease --no-daemon
+        run: gradle :app:assembleRelease --no-daemon -PversionCode=${{ github.run_number }}
 
       - name: Rename APK
         run: cp app/build/outputs/apk/release/app-release.apk Home2Guide.apk
