@@ -41,4 +41,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           gh release delete latest --yes --cleanup-tag || true
-          gh release create latest Home2Guide.apk version.txt --title "Home2Guide (latest)" --notes "Build ${{ github.run_number }}"
+          sleep 5
+          gh release create latest Home2Guide.apk version.txt --target "${{ github.sha }}" --latest --title "Home2Guide (latest)" --notes "Build ${{ github.run_number }}"
+          gh release edit latest --draft=false
+          gh release view latest --json isDraft -q .isDraft
