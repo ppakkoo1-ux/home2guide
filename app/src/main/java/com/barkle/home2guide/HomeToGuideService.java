@@ -32,12 +32,15 @@ public class HomeToGuideService extends AccessibilityService {
             holding = true;
             downTime = event.getDownTime();
             deviceId = Injector.targetDevice(this, event.getDeviceId());
+            Injector.noFallback = getSharedPreferences(Injector.PREFS, MODE_PRIVATE)
+                    .getBoolean(Injector.KEY_NO_FALLBACK, true);
             final long dt = downTime;
             final int id = deviceId;
             final String homeFrom = Injector.describeDevice(event.getDeviceId());
             worker.execute(() -> {
                 boolean ok = Injector.sendGuide(KeyEvent.ACTION_DOWN, dt, id);
                 showToast((ok ? "110 전송 성공 → " : "110 전송 실패 → ") + Injector.describeDevice(id)
+                        + (Injector.noFallback ? " [대체금지]" : " [표시없음]")
                         + "\n(홈 입력: " + homeFrom + ")");
             });
             return true;

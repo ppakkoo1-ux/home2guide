@@ -66,6 +66,9 @@ public final class Injector {
     public static final String PREFS = "settings";
     public static final String KEY_USE_PAD = "use_pad_device";
     public static final String KEY_TOAST = "show_toast";
+    public static final String KEY_NO_FALLBACK = "no_fallback";
+    /** 서비스/화면이 설정을 반영해 둔다. true면 FLAG_FALLBACK을 붙여 보낸다. */
+    public static volatile boolean noFallback = true;
 
     /** 마지막으로 실제 게임패드 버튼(A/B 등)을 보낸 장치 ID. 접근성 서비스가 갱신한다. */
     public static volatile int lastPadDeviceId = -1;
@@ -131,7 +134,7 @@ public final class Injector {
                 deviceId,
                 0,
                 // FLAG_FALLBACK: 앱이 처리하지 않아도 시스템이 다른 키(HOME 등)로 대체하지 않게 한다.
-                KeyEvent.FLAG_FALLBACK,
+                noFallback ? KeyEvent.FLAG_FALLBACK : 0,
                 InputDevice.SOURCE_GAMEPAD | InputDevice.SOURCE_KEYBOARD);
         try {
             Object r = injectMethod.invoke(inputManager, ev, INJECT_MODE_ASYNC);

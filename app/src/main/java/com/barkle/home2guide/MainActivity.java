@@ -62,6 +62,13 @@ public class MainActivity extends Activity {
                 prefs.edit().putBoolean(Injector.KEY_USE_PAD, checked).apply());
         root.addView(padBox);
 
+        android.widget.CheckBox fbBox = new android.widget.CheckBox(this);
+        fbBox.setText("110에 대체 금지 표시 붙이기 (끄면 처리 안 된 110이 홈으로 바뀔 수 있음)");
+        fbBox.setChecked(prefs.getBoolean(Injector.KEY_NO_FALLBACK, true));
+        fbBox.setOnCheckedChangeListener((b, checked) ->
+                prefs.edit().putBoolean(Injector.KEY_NO_FALLBACK, checked).apply());
+        root.addView(fbBox);
+
         android.widget.CheckBox toastBox = new android.widget.CheckBox(this);
         toastBox.setText("홈 누를 때 확인 메시지 표시 (다른 앱에서도)");
         toastBox.setChecked(prefs.getBoolean(Injector.KEY_TOAST, true));
@@ -383,6 +390,8 @@ public class MainActivity extends Activity {
         new Thread(() -> {
             SystemClock.sleep(2000);
             int id = Injector.targetDevice(this, -1);
+            Injector.noFallback = getSharedPreferences(Injector.PREFS, MODE_PRIVATE)
+                    .getBoolean(Injector.KEY_NO_FALLBACK, true);
             long t = SystemClock.uptimeMillis();
             boolean ok = Injector.sendGuide(KeyEvent.ACTION_DOWN, t, id);
             SystemClock.sleep(80);
