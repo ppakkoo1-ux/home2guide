@@ -28,7 +28,7 @@ public class HomeToGuideService extends AccessibilityService {
             if (!Injector.shizukuReady()) return false;     // Shizuku 꺼짐 → 원래 홈 동작
             holding = true;
             downTime = event.getDownTime();
-            deviceId = Injector.findGamepadId(event.getDeviceId());
+            deviceId = Injector.targetDevice(this, event.getDeviceId());
             final long dt = downTime;
             final int id = deviceId;
             worker.execute(() -> Injector.sendGuide(KeyEvent.ACTION_DOWN, dt, id));

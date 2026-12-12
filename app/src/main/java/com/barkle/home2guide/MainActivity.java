@@ -54,6 +54,14 @@ public class MainActivity extends Activity {
         bootBtn.setOnClickListener(v -> grantShizukuBootPermission());
         root.addView(bootBtn);
 
+        android.widget.CheckBox padBox = new android.widget.CheckBox(this);
+        padBox.setText("110을 오딘 내장 패드 명의로 보내기 (끄면 가상 장치)");
+        android.content.SharedPreferences prefs = getSharedPreferences(Injector.PREFS, MODE_PRIVATE);
+        padBox.setChecked(prefs.getBoolean(Injector.KEY_USE_PAD, false));
+        padBox.setOnCheckedChangeListener((b, checked) ->
+                prefs.edit().putBoolean(Injector.KEY_USE_PAD, checked).apply());
+        root.addView(padBox);
+
         Button testBtn = new Button(this);
         testBtn.setText("3. 가이드 버튼 테스트 전송 (2초 후)");
         testBtn.setOnClickListener(v -> testSend());
@@ -367,7 +375,7 @@ public class MainActivity extends Activity {
         Toast.makeText(this, "2초 후 전송", Toast.LENGTH_SHORT).show();
         new Thread(() -> {
             SystemClock.sleep(2000);
-            int id = Injector.findGamepadId(-1);
+            int id = Injector.targetDevice(this, -1);
             long t = SystemClock.uptimeMillis();
             boolean ok = Injector.sendGuide(KeyEvent.ACTION_DOWN, t, id);
             SystemClock.sleep(80);

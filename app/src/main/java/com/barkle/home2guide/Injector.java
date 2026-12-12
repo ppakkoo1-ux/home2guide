@@ -63,6 +63,16 @@ public final class Injector {
         injectMethod = null;
     }
 
+    public static final String PREFS = "settings";
+    public static final String KEY_USE_PAD = "use_pad_device";
+
+    /** 설정에 따라 오딘 패드 ID 또는 가상 장치(-1)를 돌려준다. 기본은 가상 장치. */
+    public static int targetDevice(android.content.Context c, int preferred) {
+        boolean usePad = c.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE)
+                .getBoolean(KEY_USE_PAD, false);
+        return usePad ? findGamepadId(preferred) : android.view.KeyCharacterMap.VIRTUAL_KEYBOARD;
+    }
+
     /** 내장 게임패드 장치 ID. preferred가 게임패드면 그것을 우선 사용. */
     public static int findGamepadId(int preferred) {
         if (isGamepad(preferred)) return preferred;
