@@ -79,6 +79,11 @@ public class MainActivity extends Activity {
         restore.setOnClickListener(v -> experiment(0));
         root.addView(restore);
 
+        Button dumpBtn = new Button(this);
+        dumpBtn.setText("분석용: 펌웨어 파일을 Download/home2guide_dump로 복사");
+        dumpBtn.setOnClickListener(v -> dumpFirmware());
+        root.addView(dumpBtn);
+
         Button updBtn = new Button(this);
         updBtn.setText("업데이트 확인 (현재 빌드 " + Updater.currentVersion(this) + ")");
         updBtn.setOnClickListener(v -> Updater.check(this, false));
@@ -279,6 +284,44 @@ public class MainActivity extends Activity {
             }
             final String text = log.toString();
             runOnUiThread(() -> showText(mode == 0 ? "복원" : "실험" + mode, text));
+        }).start();
+    }
+
+    private static final String DUMP_SCRIPT =
+            "D=/sdcard/Download/home2guide_dump; rm -rf $D; mkdir -p $D\n"
+            + "echo '== 홈 설정을 참조하는 파일 찾기'\n"
+            + "for f in /system/framework/*.jar /system_ext/framework/*.jar "
+            + "$(pm path com.odin.gameassistant | cut -d: -f2) "
+            + "$(pm path com.odin.settings | cut -d: -f2) "
+            + "$(pm path com.odin.mapping | cut -d: -f2); do\n"
+            + "  [ -f \"$f\" ] && grep -l -a 'prevent_press_home' \"$f\" 2>/dev/null\n"
+            + "done\n"
+            + "echo '== 복사'\n"
+            + "for p in com.odin.gameassistant com.odin.settings com.odin.mapping; do\n"
+            + "  a=$(pm path $p | head -1 | cut -d: -f2); [ -n \"$a\" ] && cp \"$a\" $D/$p.apk\n"
+            + "done\n"
+            + "cp /system/framework/services.jar $D/ 2>/dev/null\n"
+            + "ls /system/framework/oat/arm64/ 2>/dev/null | grep -i services | while read n; do "
+            + "cp /system/framework/oat/arm64/$n $D/; done\n"
+            + "echo '== 결과 (크기 KB)'; du -k $D/*\n";
+
+    /** 홈 키 처리 코드를 분석하기 위해 관련 파일을 Download로 복사한다(시스템은 변경하지 않음). */
+    private void dumpFirmware() {
+        if (!Injector.shizukuReady()) {
+            Toast.makeText(this, "먼저 Shizuku를 시작하고 1번 권한을 허용하세요", Toast.LENGTH_LONG).show();
+            return;
+        }
+        Toast.makeText(this, "복사 중... (수십 초 걸릴 수 있음)", Toast.LENGTH_LONG).show();
+        new Thread(() -> {
+            String out;
+            try {
+                out = Injector.runShell(DUMP_SCRIPT);
+            } catch (Throwable t) {
+                Throwable c = t.getCause() != null ? t.getCause() : t;
+                out = "실패: " + c;
+            }
+            final String text = out;
+            runOnUiThread(() -> showText("파일 복사 결과", text));
         }).start();
     }
 
