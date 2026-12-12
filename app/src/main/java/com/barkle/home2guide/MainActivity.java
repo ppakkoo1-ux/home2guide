@@ -101,6 +101,16 @@ public class MainActivity extends Activity {
         restore.setOnClickListener(v -> experiment(0));
         root.addView(restore);
 
+        Button gaOff = new Button(this);
+        gaOff.setText("실험: 오딘 GameAssistant 접근성 잠시 끄기");
+        gaOff.setOnClickListener(v -> toggleGameAssistant(false));
+        root.addView(gaOff);
+
+        Button gaOn = new Button(this);
+        gaOn.setText("GameAssistant 접근성 되돌리기");
+        gaOn.setOnClickListener(v -> toggleGameAssistant(true));
+        root.addView(gaOn);
+
         Button logStartBtn = new Button(this);
         logStartBtn.setText("로그 시작 (시험 직전에 누르기)");
         logStartBtn.setOnClickListener(v -> clearLog());
@@ -343,6 +353,47 @@ public class MainActivity extends Activity {
             + "echo '== log'; logcat -d 2>/dev/null | grep -v 'avc:' | grep -v 'libddexec' "
             + "| grep -iE 'Session|PadBridge|PhysicalShortcut|HomeGuide|drawer|InputDispatcher|Input|key|guide|Steam|Home2Guide|droiddeck' "
             + "| tail -300\n";
+
+    private static final String GA_PKG = "com.odin.gameassistant/";
+
+    /** restore=false: 현재 접근성 목록을 저장하고 GameAssistant만 뺀다. restore=true: 저장해 둔 목록으로 복구. */
+    private void toggleGameAssistant(boolean restore) {
+        if (!Injector.shizukuReady()) {
+            Toast.makeText(this, "먼저 Shizuku를 시작하고 1번 권한을 허용하세요", Toast.LENGTH_LONG).show();
+            return;
+        }
+        android.content.SharedPreferences sp = getSharedPreferences("backup", MODE_PRIVATE);
+        new Thread(() -> {
+            StringBuilder log = new StringBuilder();
+            try {
+                String cur = Injector.runShell("settings get secure enabled_accessibility_services").trim();
+                if (!restore) {
+                    if (!sp.contains("a11y_list")) sp.edit().putString("a11y_list", cur).apply();
+                    StringBuilder next = new StringBuilder();
+                    for (String c : cur.split(":")) {
+                        if (c.isEmpty() || c.startsWith(GA_PKG)) continue;
+                        if (next.length() > 0) next.append(':');
+                        next.append(c);
+                    }
+                    Injector.runShell("settings put secure enabled_accessibility_services '" + next + "'");
+                    log.append("GameAssistant 접근성을 껐습니다.\n");
+                } else {
+                    String saved = sp.getString("a11y_list", null);
+                    if (saved == null || saved.isEmpty() || "null".equals(saved)) throw new Exception("저장된 원래 목록 없음");
+                    Injector.runShell("settings put secure enabled_accessibility_services '" + saved + "'");
+                    sp.edit().remove("a11y_list").apply();
+                    log.append("원래 목록으로 되돌렸습니다.\n");
+                }
+                log.append("\n현재 목록:\n")
+                        .append(Injector.runShell("settings get secure enabled_accessibility_services").trim());
+            } catch (Throwable t) {
+                Throwable c = t.getCause() != null ? t.getCause() : t;
+                log.append("실패: ").append(c);
+            }
+            final String text = log.toString();
+            runOnUiThread(() -> showText(restore ? "되돌리기" : "GameAssistant 끄기", text));
+        }).start();
+    }
 
     /** 시험 직전에 눌러서 이전 로그를 지운다. */
     private void clearLog() {
