@@ -39,6 +39,7 @@ public class HomeToGuideService extends AccessibilityService {
             final String homeFrom = Injector.describeDevice(event.getDeviceId());
             worker.execute(() -> {
                 boolean ok = Injector.sendGuide(KeyEvent.ACTION_DOWN, dt, id);
+                android.util.Log.i("Home2Guide", "home -> 110 ok=" + ok + " " + Injector.describeDevice(id));
                 showToast((ok ? "110 전송 성공 → " : "110 전송 실패 → ") + Injector.describeDevice(id)
                         + (Injector.noFallback ? " [대체금지]" : " [표시없음]")
                         + "\n(홈 입력: " + homeFrom + ")");

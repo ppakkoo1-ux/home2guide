@@ -349,7 +349,7 @@ public class MainActivity extends Activity {
 
     private static final String LOG_SCRIPT =
             "echo '== log.tag'; getprop | grep -i 'log.tag'\n"
-            + "echo '== log'; logcat -d -v time PadBridge:V SessionActivity:V PhysicalShortcuts:V HomeGuideInput:V ShortcutsRelay:V *:S 2>/dev/null | tail -200\n";
+            + "echo '== log'; logcat -d -v time Home2Guide:V PadBridge:V SessionActivity:V PhysicalShortcuts:V HomeGuideInput:V ShortcutsRelay:V *:S 2>/dev/null | tail -200\n";
 
     private static final String GA_PKG = "com.odin.gameassistant/";
 
@@ -401,7 +401,7 @@ public class MainActivity extends Activity {
         new Thread(() -> {
             String msg;
             try {
-                Injector.runShell("for t in PadBridge SessionActivity PhysicalShortcuts HomeGuideInput ShortcutsRelay; do setprop log.tag.$t V; done; logcat -c");
+                Injector.runShell("for t in Home2Guide PadBridge SessionActivity PhysicalShortcuts HomeGuideInput ShortcutsRelay; do setprop log.tag.$t V; done; logcat -c");
                 msg = "로그를 비웠습니다. 이제 DroidDeck에서 시험한 뒤 '로그 수집'을 누르세요.";
             } catch (Throwable t) {
                 msg = "실패: " + t;
