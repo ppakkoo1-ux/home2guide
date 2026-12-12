@@ -101,6 +101,11 @@ public class MainActivity extends Activity {
         restore.setOnClickListener(v -> experiment(0));
         root.addView(restore);
 
+        Button logBtn = new Button(this);
+        logBtn.setText("로그 수집 (DroidDeck에서 홈 눌러본 직후에)");
+        logBtn.setOnClickListener(v -> collectLog());
+        root.addView(logBtn);
+
         Button dumpBtn = new Button(this);
         dumpBtn.setText("분석용: 펌웨어 파일을 Download/home2guide_dump로 복사");
         dumpBtn.setOnClickListener(v -> dumpFirmware());
@@ -326,6 +331,32 @@ public class MainActivity extends Activity {
             + "ls /system/framework/oat/arm64/ 2>/dev/null | grep -i services | while read n; do "
             + "cp /system/framework/oat/arm64/$n $D/; done\n"
             + "echo '== 결과 (크기 KB)'; du -k $D/*\n";
+
+    private static final String LOG_SCRIPT =
+            "echo '== devices'; dumpsys input | grep -E '^  [0-9]+: |Sources:|Generation' | head -80\n"
+            + "echo '== log'; logcat -d -t 1500 2>/dev/null | grep -iE "
+            + "'droiddeck|PadBridge|SessionActivity|PhysicalShortcut|HomeGuide|InputDispatcher|BUTTON_MODE|Home2Guide|keycode=110|KEYCODE_BUTTON_MODE' "
+            + "| tail -250\n";
+
+    /** DroidDeck이 110을 어떻게 처리했는지 보기 위해 입력 장치 목록과 최근 로그를 모은다(읽기만 함). */
+    private void collectLog() {
+        if (!Injector.shizukuReady()) {
+            Toast.makeText(this, "먼저 Shizuku를 시작하고 1번 권한을 허용하세요", Toast.LENGTH_LONG).show();
+            return;
+        }
+        Toast.makeText(this, "로그 수집 중...", Toast.LENGTH_SHORT).show();
+        new Thread(() -> {
+            String out;
+            try {
+                out = Injector.runShell(LOG_SCRIPT);
+            } catch (Throwable t) {
+                Throwable c = t.getCause() != null ? t.getCause() : t;
+                out = "실패: " + c;
+            }
+            final String text = out;
+            runOnUiThread(() -> showText("로그", text));
+        }).start();
+    }
 
     /** 홈 키 처리 코드를 분석하기 위해 관련 파일을 Download로 복사한다(시스템은 변경하지 않음). */
     private void dumpFirmware() {
