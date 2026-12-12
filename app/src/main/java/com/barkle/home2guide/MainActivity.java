@@ -394,6 +394,8 @@ public class MainActivity extends Activity {
                     + " (" + event.getKeyCode() + ")\n장치 ID " + event.getDeviceId()
                     + ", 소스 0x" + Integer.toHexString(event.getSource()));
         }
+        // 110을 이 화면이 직접 처리해서, 처리되지 않은 키의 대체(fallback) 동작이 일어나지 않게 한다.
+        if (event.getKeyCode() == Injector.GUIDE_KEYCODE) return true;
         return super.dispatchKeyEvent(event);
     }
 }
