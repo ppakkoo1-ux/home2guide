@@ -10,19 +10,15 @@ import android.net.Uri;
 import android.provider.Settings;
 import android.widget.Toast;
 
-import org.json.JSONObject;
-
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /** GitHub Releases(latest)의 빌드 번호와 비교해 새 APK를 받아 설치한다. */
 public final class Updater {
-    private static final String API =
-            "https://api.github.com/repos/ppakkoo1-ux/home2guide/releases/tags/latest";
+    private static final String VERSION_URL =
+            "https://github.com/ppakkoo1-ux/home2guide/releases/download/latest/version.txt";
     private static final String APK =
             "https://github.com/ppakkoo1-ux/home2guide/releases/download/latest/Home2Guide.apk";
 
@@ -40,26 +36,30 @@ public final class Updater {
     public static void check(Activity a, boolean silent) {
         new Thread(() -> {
             long remote = -1;
+            String error = null;
             try {
-                HttpURLConnection con = (HttpURLConnection) new URL(API).openConnection();
-                con.setRequestProperty("Accept", "application/vnd.github+json");
+                HttpURLConnection con = (HttpURLConnection) new URL(VERSION_URL).openConnection();
+                con.setInstanceFollowRedirects(true);
+                con.setUseCaches(false);
                 con.setConnectTimeout(8000);
                 con.setReadTimeout(8000);
+                int code = con.getResponseCode();
+                if (code != 200) throw new Exception("HTTP " + code);
                 String body;
                 try (InputStream in = con.getInputStream()) {
-                    body = new String(in.readAllBytes());
+                    body = new String(in.readAllBytes()).trim();
                 }
-                String notes = new JSONObject(body).optString("body", "");
-                Matcher m = Pattern.compile("Build\\s+(\\d+)").matcher(notes);
-                if (m.find()) remote = Long.parseLong(m.group(1));
-            } catch (Exception ignored) {
+                remote = Long.parseLong(body);
+            } catch (Exception e) {
+                error = e.getClass().getSimpleName() + ": " + e.getMessage();
             }
+            final String err = error;
             final long r = remote;
             final long cur = currentVersion(a);
             a.runOnUiThread(() -> {
                 if (a.isFinishing()) return;
                 if (r < 0) {
-                    if (!silent) Toast.makeText(a, "업데이트 확인 실패", Toast.LENGTH_SHORT).show();
+                    if (!silent) Toast.makeText(a, "업데이트 확인 실패\n" + err, Toast.LENGTH_LONG).show();
                 } else if (r > cur) {
                     new AlertDialog.Builder(a)
                             .setTitle("업데이트")
