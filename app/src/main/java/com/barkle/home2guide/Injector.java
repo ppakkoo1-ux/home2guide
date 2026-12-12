@@ -112,7 +112,8 @@ public final class Injector {
                 0,
                 deviceId,
                 0,
-                0,
+                // FLAG_FALLBACK: 앱이 처리하지 않아도 시스템이 다른 키(HOME 등)로 대체하지 않게 한다.
+                KeyEvent.FLAG_FALLBACK,
                 InputDevice.SOURCE_GAMEPAD | InputDevice.SOURCE_KEYBOARD);
         try {
             Object r = injectMethod.invoke(inputManager, ev, INJECT_MODE_ASYNC);
